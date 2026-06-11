@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kurva Konik Parametrik</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f6f8;
+    --border: #e0e2e8;
+    --text: #1a1c22;
+    --muted: #7a7f90;
+    --c0: #00e5ff; /* lingkaran */
+    --c1: #7c5cfc; /* elips */
+    --c2: #00ffb0; /* parabola */
+    --c3: #ff9f43; /* hiperbola */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #ffffff;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+  }
+  header {
+    width: 100%; max-width: 1060px;
+    margin-bottom: 20px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+  }
+  header h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.5px; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    background: var(--border); color: var(--muted);
+    padding: 4px 10px; border-radius: 20px;
+  }
+
+  /* TABS */
+  .tab-bar {
+    width: 100%; max-width: 1060px;
+    display: flex; gap: 4px; margin-bottom: 16px;
+  }
+  .tab-btn {
+    flex: 1; padding: 10px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .tab-btn:hover { color: var(--text); border-color: #2e3445; }
+  .tab-btn.active { color: var(--text); border-color: var(--accent); background: rgba(255,255,255,0.04); }
+  .tab-btn::after {
+    content: ''; position: absolute; bottom: -1px; left: 10%; width: 80%; height: 2px;
+    background: var(--accent); border-radius: 2px;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .tab-btn.active::after { opacity: 1; }
+
+  /* PANELS */
+  .tab-panel { display: none; width: 100%; max-width: 1060px; }
+  .tab-panel.active { display: grid; grid-template-columns: 1fr 340px; gap: 16px; }
+
+  /* CANVAS PANEL */
+  .canvas-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .panel-header {
+    padding: 11px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .iter-badge {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    padding: 3px 10px; border-radius: 20px;
+    background: rgba(255,255,255,0.05); color: var(--accent);
+  }
+  canvas { display: block; width: 100%; aspect-ratio: 1; background: var(--bg); }
+  .formula-box {
+    padding: 13px 16px; border-top: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 2.1; color: var(--muted);
+  }
+  .formula-box .f-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .formula-box .var { font-weight: 600; }
+  .formula-box .val { font-weight: 600; }
+
+  /* RIGHT */
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .card-header {
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .card-body { padding: 13px; display: flex; flex-direction: column; gap: 11px; }
+
+  /* INPUTS */
+  .param-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .param-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); flex: 1; }
+  .param-label span { font-weight: 600; }
+  .param-input-group { display: flex; align-items: center; gap: 6px; }
+  input[type=range] {
+    -webkit-appearance: none; width: 86px; height: 3px;
+    background: var(--border); border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 13px; height: 13px;
+    border-radius: 50%; cursor: pointer;
+  }
+  input[type=number] {
+    width: 58px; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; padding: 4px 6px; border-radius: 6px; text-align: right; outline: none;
+  }
+  input[type=number]:focus { border-color: var(--accent); }
+  select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    padding: 4px 8px; border-radius: 6px; outline: none; cursor: pointer;
+  }
+  .speed-row { display: flex; align-items: center; gap: 8px; }
+  .speed-row label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); flex:1; }
+
+  /* BUTTONS */
+  .btn-row { display: flex; gap: 7px; }
+  button {
+    flex: 1; padding: 9px 0;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; color: var(--text);
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s;
+  }
+  button:hover { background: var(--border); }
+  .btn-play { background: rgba(255,255,255,0.03) !important; }
+  .btn-play:hover { background: rgba(255,255,255,0.08) !important; }
+  .btn-play.playing { color: #ff5c5c !important; border-color: #ff5c5c !important; }
+  .btn-step { }
+  .btn-reset { }
+
+  /* LOG */
+  .log-wrap { max-height: 200px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  thead th {
+    padding: 6px 9px; text-align: left; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--surface);
+  }
+  tbody tr { border-bottom: 1px solid rgba(255,255,255,0.03); }
+  tbody td { padding: 5px 9px; color: var(--muted); }
+  tbody tr.new-row td { animation: fadeRow 0.4s ease; }
+  @keyframes fadeRow { from { background: rgba(255,255,255,0.06); } to { background: transparent; } }
+
+  .status-bar {
+    padding: 7px 13px; border-top: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted);
+    display: flex; gap: 14px;
+  }
+  .status-bar .s-item span { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pembangkitan <span id="active-title" style="color:#00e5ff">Kurva Konik</span> Parametrik</h1>
+  <div class="badge">Grafika Komputer · Sem 4</div>
+</header>
+
+<!-- TAB BAR -->
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="0" style="--accent:var(--c0)">Lingkaran</button>
+  <button class="tab-btn" data-tab="1" style="--accent:var(--c1)">Elips</button>
+  <button class="tab-btn" data-tab="2" style="--accent:var(--c2)">Parabola</button>
+  <button class="tab-btn" data-tab="3" style="--accent:var(--c3)">Hiperbola</button>
+</div>
+
+<!-- ==================== TAB 0: LINGKARAN ==================== -->
+<div class="tab-panel active" id="panel-0">
+  <div class="canvas-panel">
+    <div class="panel-header">
+      <span class="panel-title">Canvas · Lingkaran</span>
+      <span class="iter-badge" id="badge-0" style="color:var(--c0)">θ = 0.000 rad</span>
+    </div>
+    <canvas id="cvs-0"></canvas>
+    <div class="formula-box" style="--accent:var(--c0)">
+      <div class="f-line">
+        <span class="var" style="color:var(--c0)">x</span> = <span class="var" style="color:var(--c0)">xc</span> + <span class="var" style="color:var(--c0)">r</span> · cos(<span class="var" style="color:var(--c0)">θ</span>)
+        &nbsp;→&nbsp; x = <span class="val" id="fval-0-x" style="color:var(--c0)">–</span>
+      </div>
+      <div class="f-line">
+        <span class="var" style="color:var(--c0)">y</span> = <span class="var" style="color:var(--c0)">yc</span> + <span class="var" style="color:var(--c0)">r</span> · sin(<span class="var" style="color:var(--c0)">θ</span>)
+        &nbsp;→&nbsp; y = <span class="val" id="fval-0-y" style="color:var(--c0)">–</span>
+      </div>
+    </div>
+  </div>
+  <div class="right-panel">
+    <div class="card">
+      <div class="card-header">Parameter · Lingkaran</div>
+      <div class="card-body">
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c0)">xc</span> — pusat X</span>
+          <div class="param-input-group">
+            <input type="range" id="s-0-xc" min="-150" max="150" value="0" step="1" style="accent-color:var(--c0)">
+            <input type="number" id="n-0-xc" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c0)">yc</span> — pusat Y</span>
+          <div class="param-input-group">
+            <input type="range" id="s-0-yc" min="-150" max="150" value="0" step="1" style="accent-color:var(--c0)">
+            <input type="number" id="n-0-yc" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c0)">r</span> — jari-jari</span>
+          <div class="param-input-group">
+            <input type="range" id="s-0-r" min="10" max="200" value="100" step="1" style="accent-color:var(--c0)">
+            <input type="number" id="n-0-r" value="100" min="10" max="200">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c0)">dθ</span> — delta theta</span>
+          <div class="param-input-group">
+            <input type="range" id="s-0-dt" min="0.01" max="0.5" value="0.1" step="0.01" style="accent-color:var(--c0)">
+            <input type="number" id="n-0-dt" value="0.1" min="0.01" max="0.5" step="0.01">
+          </div>
+        </div>
+        <div class="speed-row">
+          <label>Kecepatan</label>
+          <select id="spd-0"><option value="300">Lambat</option><option value="80" selected>Normal</option><option value="20">Cepat</option><option value="1">Instan</option></select>
+        </div>
+        <div class="btn-row">
+          <button class="btn-play" id="bp-0" style="color:var(--c0);border-color:var(--c0)">▶ Play</button>
+          <button class="btn-step" id="bs-0" style="color:var(--c0)">→ Step</button>
+          <button class="btn-reset" id="br-0">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="card-header">Log Koordinat</div>
+      <div class="log-wrap">
+        <table>
+          <thead><tr><th style="color:var(--c1)">#</th><th style="color:var(--c2)">θ (rad)</th><th>x</th><th>y</th></tr></thead>
+          <tbody id="log-0"></tbody>
+        </table>
+      </div>
+      <div class="status-bar">
+        <span class="s-item">Titik: <span id="st-0-pts">0</span></span>
+        <span class="s-item">Total: <span id="st-0-tot">–</span></span>
+        <span class="s-item">dθ: <span id="st-0-dt">–</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAB 1: ELIPS ==================== -->
+<div class="tab-panel" id="panel-1">
+  <div class="canvas-panel">
+    <div class="panel-header">
+      <span class="panel-title">Canvas · Elips</span>
+      <span class="iter-badge" id="badge-1" style="color:var(--c1)">θ = 0.000 rad</span>
+    </div>
+    <canvas id="cvs-1"></canvas>
+    <div class="formula-box">
+      <div class="f-line">
+        <span class="var" style="color:var(--c1)">x</span> = <span class="var" style="color:var(--c1)">xc</span> + <span class="var" style="color:var(--c1)">a</span> · cos(<span class="var" style="color:var(--c1)">θ</span>)
+        &nbsp;→&nbsp; x = <span class="val" id="fval-1-x" style="color:var(--c1)">–</span>
+      </div>
+      <div class="f-line">
+        <span class="var" style="color:var(--c1)">y</span> = <span class="var" style="color:var(--c1)">yc</span> + <span class="var" style="color:var(--c1)">b</span> · sin(<span class="var" style="color:var(--c1)">θ</span>)
+        &nbsp;→&nbsp; y = <span class="val" id="fval-1-y" style="color:var(--c1)">–</span>
+      </div>
+    </div>
+  </div>
+  <div class="right-panel">
+    <div class="card">
+      <div class="card-header">Parameter · Elips</div>
+      <div class="card-body">
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c1)">xc</span> — pusat X</span>
+          <div class="param-input-group">
+            <input type="range" id="s-1-xc" min="-150" max="150" value="0" step="1" style="accent-color:var(--c1)">
+            <input type="number" id="n-1-xc" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c1)">yc</span> — pusat Y</span>
+          <div class="param-input-group">
+            <input type="range" id="s-1-yc" min="-150" max="150" value="0" step="1" style="accent-color:var(--c1)">
+            <input type="number" id="n-1-yc" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c1)">a</span> — semi-axis X</span>
+          <div class="param-input-group">
+            <input type="range" id="s-1-a" min="10" max="220" value="150" step="1" style="accent-color:var(--c1)">
+            <input type="number" id="n-1-a" value="150" min="10" max="220">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c1)">b</span> — semi-axis Y</span>
+          <div class="param-input-group">
+            <input type="range" id="s-1-b" min="10" max="220" value="80" step="1" style="accent-color:var(--c1)">
+            <input type="number" id="n-1-b" value="80" min="10" max="220">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c1)">dθ</span> — delta theta</span>
+          <div class="param-input-group">
+            <input type="range" id="s-1-dt" min="0.01" max="0.5" value="0.1" step="0.01" style="accent-color:var(--c1)">
+            <input type="number" id="n-1-dt" value="0.1" min="0.01" max="0.5" step="0.01">
+          </div>
+        </div>
+        <div class="speed-row">
+          <label>Kecepatan</label>
+          <select id="spd-1"><option value="300">Lambat</option><option value="80" selected>Normal</option><option value="20">Cepat</option><option value="1">Instan</option></select>
+        </div>
+        <div class="btn-row">
+          <button class="btn-play" id="bp-1" style="color:var(--c1);border-color:var(--c1)">▶ Play</button>
+          <button class="btn-step" id="bs-1" style="color:var(--c1)">→ Step</button>
+          <button class="btn-reset" id="br-1">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="card-header">Log Koordinat</div>
+      <div class="log-wrap">
+        <table>
+          <thead><tr><th style="color:var(--c1)">#</th><th style="color:var(--c2)">θ (rad)</th><th>x</th><th>y</th></tr></thead>
+          <tbody id="log-1"></tbody>
+        </table>
+      </div>
+      <div class="status-bar">
+        <span class="s-item">Titik: <span id="st-1-pts">0</span></span>
+        <span class="s-item">Total: <span id="st-1-tot">–</span></span>
+        <span class="s-item">dθ: <span id="st-1-dt">–</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== TAB 2: PARABOLA ==================== -->
+<div class="tab-panel" id="panel-2">
+  <div class="canvas-panel">
+    <div class="panel-header">
+      <span class="panel-title">Canvas · Parabola</span>
+      <span class="iter-badge" id="badge-2" style="color:var(--c2)">t = 0.000</span>
+    </div>
+    <canvas id="cvs-2"></canvas>
+    <div class="formula-box">
+      <div class="f-line">
+        <span class="var" style="color:var(--c2)">x</span> = <span class="var" style="color:var(--c2)">xp</span> + <span class="var" style="color:var(--c2)">a</span> · t²
+        &nbsp;→&nbsp; x = <span class="val" id="fval-2-x" style="color:var(--c2)">–</span>
+      </div>
+      <div class="f-line">
+        <span class="var" style="color:var(--c2)">y</span> = <span class="var" style="color:var(--c2)">yp</span> + 2 · <span class="var" style="color:var(--c2)">a</span> · t
+        &nbsp;→&nbsp; y = <span class="val" id="fval-2-y" style="color:var(--c2)">–</span>
+      </div>
+    </div>
+  </div>
+  <div class="right-panel">
+    <div class="card">
+      <div class="card-header">Parameter · Parabola</div>
+      <div class="card-body">
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c2)">xp</span> — puncak X</span>
+          <div class="param-input-group">
+            <input type="range" id="s-2-xp" min="-150" max="150" value="0" step="1" style="accent-color:var(--c2)">
+            <input type="number" id="n-2-xp" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c2)">yp</span> — puncak Y</span>
+          <div class="param-input-group">
+            <input type="range" id="s-2-yp" min="-150" max="150" value="0" step="1" style="accent-color:var(--c2)">
+            <input type="number" id="n-2-yp" value="0" min="-150" max="150">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c2)">a</span> — fokus</span>
+          <div class="param-input-group">
+            <input type="range" id="s-2-a" min="1" max="50" value="10" step="1" style="accent-color:var(--c2)">
+            <input type="number" id="n-2-a" value="10" min="1" max="50">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c2)">t range</span> — ±t max</span>
+          <div class="param-input-group">
+            <input type="range" id="s-2-tmax" min="1" max="20" value="10" step="0.5" style="accent-color:var(--c2)">
+            <input type="number" id="n-2-tmax" value="10" min="1" max="20" step="0.5">
+          </div>
+        </div>
+        <div class="param-row">
+          <span class="param-label"><span style="color:var(--c2)">dt</span> — delta t</span>
+          <div class="param-input-group">
+            <input type="range" id="s-2-dt" min="0.05" max="1" value="0.2" step="0.05" style="accent-color:var(--c2)">
+            <input type="number" id="n-2-dt" value="0.2" min="0.05" max="1" step="0.05">
+          </div>
+        </div>
+        <div class="speed-row">
+          <label>Kecepatan</label>
+          <select id="spd-2"><option value="300">Lambat</option><option value="80" selected>Normal</option><option value="20">Cepat</option><option value="1">Instan</option></select>
+        </div>
+        <div class="btn-row">
+          <button class="btn-play" id="bp-2" style="color:var(--c2);border-color:var(--c2)">▶ Play</button>
+          <button class="btn-step" id="bs-2" style="color:var(--c2)">→ Step</button>
+          <button class="btn-reset" id="br-2">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <div class="card-header">Log Koordinat</div>
+      <div class="log-wrap">
+        <table>
+          <thead><tr><th style="color:var(--c1)">#</th><th style="color:var(--c2)">t</th><th>x</th><th>y</th></tr></thead>
+          <tbody id="log-2"></tbody>
